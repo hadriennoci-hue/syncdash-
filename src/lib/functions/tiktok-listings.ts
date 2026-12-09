@@ -17,10 +17,15 @@ import { db } from '@/lib/db/client'
 import { products, productPrices, tiktokShopListings } from '@/lib/db/schema'
 import { tiktokApiCall } from './tiktok-api'
 
-export const TIKTOK_REGIONS = ['IE', 'FR', 'ES', 'IT'] as const
+// Every market we sell (or will sell) in through TikTok Shop. DE and PT have no shop yet: they hold
+// wanted prices only, and are left out of the refresh until their shop exists (SHOP_REGIONS).
+export const TIKTOK_REGIONS = ['IE', 'FR', 'ES', 'IT', 'DE', 'PT'] as const
 export type TiktokRegion = (typeof TIKTOK_REGIONS)[number]
 /** Shops whose price Wizhard pushes directly. IE is priced through Shopify. */
 export const PRICE_PUSH_REGIONS: readonly TiktokRegion[] = ['FR', 'ES', 'IT']
+
+/** Regions with an authorized TikTok shop, read by the refresh (default) and the cron. */
+export const SHOP_REGIONS: readonly TiktokRegion[] = ['IE', 'FR', 'ES', 'IT']
 
 export function isTiktokRegion(r: string): r is TiktokRegion {
   return (TIKTOK_REGIONS as readonly string[]).includes(r)
@@ -223,7 +228,7 @@ export interface RefreshResult {
 }
 
 /** Read each shop and record live price/status per SKU. Never touches the wanted price or for_sale. */
-export async function refreshListings(regions: TiktokRegion[] = [...TIKTOK_REGIONS]): Promise<RefreshResult[]> {
+export async function refreshListings(regions: TiktokRegion[] = [...SHOP_REGIONS]): Promise<RefreshResult[]> {
   const results: RefreshResult[] = []
   for (const region of regions) {
     const res: RefreshResult = { region, seen: 0, updated: 0, notFound: 0, unknownSkus: [] }

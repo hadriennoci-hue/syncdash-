@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import Link from 'next/link'
 import { apiFetch, apiPost, apiPatch } from '@/lib/utils/api-fetch'
 
-const REGIONS = ['IE', 'FR', 'ES', 'IT'] as const
+const REGIONS = ['IE', 'FR', 'ES', 'IT', 'DE', 'PT'] as const  // DE, PT: prices only, no shop yet
 
 interface Shop {
   price: number | null
