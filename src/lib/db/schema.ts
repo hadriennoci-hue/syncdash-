@@ -288,7 +288,7 @@ export const tiktokSelection = sqliteTable('tiktok_selection', {
 // `price` = the price we want; live_* = what TikTok last returned (refresh).
 export const tiktokShopListings = sqliteTable('tiktok_shop_listings', {
   productId:       text('product_id').notNull().references(() => products.id),
-  region:          text('region').notNull(),                 // 'IE' | 'FR' | 'ES' | 'IT'
+  region:          text('region').notNull(),                 // 'IE' | 'FR' | 'ES' | 'IT' | 'DE' | 'PT'
   price:           real('price'),
   forSale:         integer('for_sale', { mode: 'boolean' }).notNull().default(true),
   tiktokProductId: text('tiktok_product_id'),
@@ -301,6 +301,28 @@ export const tiktokShopListings = sqliteTable('tiktok_shop_listings', {
   pricePushedAt:   text('price_pushed_at'),
   updatedAt:       text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
 }, (t) => ({ pk: primaryKey({ columns: [t.productId, t.region] }) }))
+
+// Product media library (migration 0047): HD photos, official videos, TikTok 9:16 versions, cut-outs
+// and documents. Separate from product_images on purpose: nothing here is ever pushed to a channel.
+export const productMedia = sqliteTable('product_media', {
+  id:        text('id').primaryKey(),
+  productId: text('product_id').notNull().references(() => products.id),
+  kind:      text('kind').notNull(),                       // 'photo' | 'video' | 'doc'
+  variant:   text('variant').notNull().default('std'),     // 'std' | 'tiktok' (9:16) | 'cutout' (transparent PNG)
+  title:     text('title'),
+  url:       text('url').notNull(),
+  r2Key:     text('r2_key'),
+  mime:      text('mime'),
+  size:      integer('size'),
+  width:     integer('width'),
+  height:    integer('height'),
+  duration:  real('duration'),
+  lang:      text('lang'),
+  docType:   text('doc_type'),                             // 'datasheet' | 'manual' | 'ce'
+  source:    text('source'),
+  sort:      integer('sort').notNull().default(0),
+  createdAt: text('created_at').default(sql`CURRENT_TIMESTAMP`),
+})
 
 // ---------------------------------------------------------------------------
 // TikTok-readiness: category map + per-channel field rules

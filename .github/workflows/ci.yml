@@ -5,6 +5,11 @@ on:
   push:
     branches: [master]
 
+# Use sharp's prebuilt binary even though libvips-dev is installed: with a recent enough global
+# libvips, sharp tries to compile from source (needs node-gyp) and `npm ci` fails (since 5/12/2026).
+env:
+  SHARP_IGNORE_GLOBAL_LIBVIPS: '1'
+
 jobs:
   lint:
     runs-on: ubuntu-latest
