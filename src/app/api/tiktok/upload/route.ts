@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server'
-import { verifyBearer } from '@/lib/auth/bearer'
+import { verifyBearer, bearerRole } from '@/lib/auth/bearer'
 import { apiResponse, apiError } from '@/lib/utils/api-response'
 import { tiktokUpload } from '@/lib/functions/tiktok-api'
 
@@ -36,7 +36,7 @@ function decodeBase64(b64: string): Uint8Array {
  *        content_type: "image/png", fields: { use_case: "CERTIFICATION_IMAGE" } }
  */
 export async function POST(req: NextRequest) {
-  const auth = verifyBearer(req)
+  const auth = verifyBearer(req, { allowEditor: true })
   if (auth) return auth
 
   let input: UploadInput
@@ -47,6 +47,9 @@ export async function POST(req: NextRequest) {
   }
 
   if (!input.path) return apiError('VALIDATION_ERROR', 'path is required', 400)
+  if (bearerRole(req) === 'editor' && !/^\/product\/202309\/(images|files)\/upload$/.test(input.path.split('?')[0])) {
+    return apiError('FORBIDDEN', 'Editor token: only image and file uploads are allowed', 403)
+  }
   if (!input.data_base64) return apiError('VALIDATION_ERROR', 'data_base64 is required', 400)
   if (!input.filename) return apiError('VALIDATION_ERROR', 'filename is required', 400)
 

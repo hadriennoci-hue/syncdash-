@@ -49,3 +49,31 @@ describe('verifyBearer with a read-only token', () => {
     expect(verifyBearer(req('GET', 'RO'))?.status).toBe(401)
   })
 })
+
+describe('verifyBearer with an editor token', () => {
+  const env = { ...process.env }
+  beforeEach(() => {
+    process.env.AGENT_BEARER_TOKEN = 'ADMIN'
+    process.env.AGENT_EDITOR_TOKEN = 'ED'
+  })
+  afterEach(() => {
+    process.env = { ...env }
+  })
+
+  it('identifies the role', () => {
+    expect(bearerRole(req('GET', 'ED'))).toBe('editor')
+  })
+
+  it('reads, and writes only where the route opts in', () => {
+    expect(verifyBearer(req('GET', 'ED'))).toBeNull()
+    expect(verifyBearer(req('POST', 'ED'))?.status).toBe(403)
+    expect(verifyBearer(req('DELETE', 'ED'))?.status).toBe(403)
+    expect(verifyBearer(req('PATCH', 'ED'), { allowEditor: true })).toBeNull()
+    expect(verifyBearer(req('POST', 'ED'), { allowReadOnly: true })).toBeNull()
+  })
+
+  it('is ignored when not configured', () => {
+    delete process.env.AGENT_EDITOR_TOKEN
+    expect(verifyBearer(req('GET', 'ED'))?.status).toBe(401)
+  })
+})

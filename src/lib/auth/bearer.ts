@@ -1,18 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server'
 
-export type BearerRole = 'admin' | 'readonly'
+export type BearerRole = 'admin' | 'editor' | 'readonly'
 
 /**
- * Which agent token was presented: AGENT_BEARER_TOKEN (admin, read/write) or
- * AGENT_READONLY_TOKEN (read-only). Null when absent or unknown.
+ * Which agent token was presented: AGENT_BEARER_TOKEN (admin, read/write),
+ * AGENT_EDITOR_TOKEN (reads + a few opted-in writes: prices, TikTok drafts, image uploads)
+ * or AGENT_READONLY_TOKEN (read-only). Null when absent or unknown.
  */
 export function bearerRole(req: NextRequest): BearerRole | null {
   const authHeader = req.headers.get('authorization')
   if (!authHeader || !authHeader.startsWith('Bearer ')) return null
   const provided = authHeader.slice(7)
   const admin = process.env.AGENT_BEARER_TOKEN
+  const editor = process.env.AGENT_EDITOR_TOKEN
   const readonly = process.env.AGENT_READONLY_TOKEN
   if (admin && provided === admin) return 'admin'
+  if (editor && provided === editor) return 'editor'
   if (readonly && provided === readonly) return 'readonly'
   return null
 }
@@ -24,8 +27,13 @@ const READ_METHODS = new Set(['GET', 'HEAD'])
  * - CF Access users and the admin token: everything.
  * - The read-only token: GET/HEAD only, unless the route opts in with `allowReadOnly`
  *   (a POST route that is itself read-only or checks the request further).
+ * - The editor token: what the read-only token may do, plus routes that opt in with `allowEditor`
+ *   (they must limit the write themselves, e.g. TikTok drafts only).
  */
-export function verifyBearer(req: NextRequest, opts: { allowReadOnly?: boolean } = {}): NextResponse | null {
+export function verifyBearer(
+  req: NextRequest,
+  opts: { allowReadOnly?: boolean; allowEditor?: boolean } = {},
+): NextResponse | null {
   const cfAccessEmail = req.headers.get('cf-access-authenticated-user-email')
   if (cfAccessEmail) {
     return null
@@ -50,10 +58,11 @@ export function verifyBearer(req: NextRequest, opts: { allowReadOnly?: boolean }
 
   const role = bearerRole(req)
   if (role === 'admin') return null
-  if (role === 'readonly') {
+  if (role === 'readonly' || role === 'editor') {
     if (READ_METHODS.has(req.method.toUpperCase()) || opts.allowReadOnly) return null
+    if (role === 'editor' && opts.allowEditor) return null
     return NextResponse.json(
-      { error: { code: 'FORBIDDEN', message: 'Read-only token: write requests are not allowed' } },
+      { error: { code: 'FORBIDDEN', message: `${role === 'editor' ? 'Editor' : 'Read-only'} token: this write is not allowed` } },
       { status: 403 }
     )
   }
