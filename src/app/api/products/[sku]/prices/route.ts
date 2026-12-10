@@ -15,7 +15,7 @@ const patchSchema = z.object({
 
 // PATCH — update price (and optionally compareAt) on one or more platforms
 export async function PATCH(req: NextRequest, { params }: { params: { sku: string } }) {
-  const auth = verifyBearer(req)
+  const auth = verifyBearer(req, { allowEditor: true })
   if (auth) return auth
 
   const body = await req.json()

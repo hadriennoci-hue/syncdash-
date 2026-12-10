@@ -72,7 +72,7 @@ function unwrap(path: string, json: { code?: number; message?: string; data?: un
 }
 
 interface CallOpts {
-  method?: 'GET' | 'POST'
+  method?: 'GET' | 'POST' | 'PUT'
   query?: Record<string, string>
   body?: unknown
   accessToken: string
@@ -138,7 +138,7 @@ export async function getCategories(shopCipher: string, locale = 'en-GB'): Promi
  */
 export async function tiktokApiCall(
   path: string,
-  opts: { method?: 'GET' | 'POST'; query?: Record<string, string>; body?: unknown; useShopCipher?: boolean; shopRegion?: string } = {},
+  opts: { method?: 'GET' | 'POST' | 'PUT'; query?: Record<string, string>; body?: unknown; useShopCipher?: boolean; shopRegion?: string } = {},
 ): Promise<unknown> {
   const token = await getTiktokAccessToken()
   const query = { ...(opts.query ?? {}) }
@@ -209,6 +209,21 @@ export async function tiktokUpload(
  * Whether a passthrough call only reads data (allowed for the read-only agent token):
  * any GET, or a POST to a TikTok search endpoint (products/orders/... search are POSTs).
  */
+/**
+ * Writes the editor token may make: create a product, or replace one, saved AS_DRAFT
+ * (never submitted to audit). partial_edit, activate/deactivate, delete, prices/stock
+ * endpoints and everything else are refused.
+ */
+export function isDraftTiktokCall(path: string, method: string = 'GET', body?: unknown): boolean {
+  const p = path.split('?')[0].replace(/\/+$/, '')
+  const m = method.toUpperCase()
+  const draft = !!body && typeof body === 'object' && (body as { save_mode?: unknown }).save_mode === 'AS_DRAFT'
+  if (!draft) return false
+  if (m === 'POST' && p === '/product/202309/products') return true
+  if (m === 'PUT' && /^\/product\/202309\/products\/\d+$/.test(p)) return true
+  return false
+}
+
 export function isReadOnlyTiktokCall(path: string, method: string = 'GET'): boolean {
   if (method.toUpperCase() === 'GET') return true
   return method.toUpperCase() === 'POST' && /\/search$/.test(path.split('?')[0])
