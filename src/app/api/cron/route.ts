@@ -5,13 +5,14 @@ import { runAdsPublishCron } from '@/lib/functions/ads-publish'
 import { runSocialAnalyticsSync } from '@/lib/functions/social-analytics-sync'
 import { runSocialPublishCron } from '@/lib/functions/social-publish'
 import { runXAdsAnalyticsSync } from '@/lib/functions/x-ads'
+import { refreshListings } from '@/lib/functions/tiktok-listings'
 
 // Internal Cloudflare Cron endpoint - NOT secured with bearer (called by Cloudflare)
 // Cloudflare Cron Triggers call GET /api/cron with a scheduled header.
 // Schedules:
 // - 0 4 * * * -> tokens
 // - 0 6 * * * -> health + social analytics
-// - */10 * * * * -> social publish
+// - */10 * * * * -> social publish + TikTok listings refresh (live status per shop, read-only on TikTok)
 export async function GET(req: NextRequest) {
   const cronHeader = req.headers.get('x-cloudflare-scheduled')
   const scheduledTask = (
@@ -37,7 +38,14 @@ export async function GET(req: NextRequest) {
 
   if (task === 'social') {
     const result = await runSocialPublishCron()
-    return new Response(`social publish done: scanned=${result.scanned} published=${result.published} failed=${result.failed}`, { status: 200 })
+    const listings = await refreshListings().catch((e) => [{ error: String(e) }])
+    return new Response(`social publish done: scanned=${result.scanned} published=${result.published} failed=${result.failed}; tiktok listings: ${JSON.stringify(listings)}`, { status: 200 })
+  }
+
+  if (task === 'listings') {
+    const auth = verifyBearer(req)
+    if (auth) return auth
+    return Response.json(await refreshListings())
   }
 
   if (task === 'social_analytics') {
