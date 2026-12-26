@@ -828,8 +828,9 @@ async function pushPlatform(
     return hit?.shopifyCategoryGid ?? ROOT_CATEGORY_GID
   }
   // Per-channel title/description overrides (channel_content); falls back to the shared product fields.
+  // Shopify products carry the English copy; other locales go through product_translations.
   const contentRows = await db.query.channelContent.findMany({
-    where: eq(channelContent.platform, platform),
+    where: and(eq(channelContent.platform, platform), eq(channelContent.locale, 'en')),
   })
   const contentByProduct = new Map(contentRows.map((r) => [r.productId, r]))
   // Per-channel image sets (channel_images); if a product has rows, use them instead of product_images.

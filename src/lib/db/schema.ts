@@ -120,6 +120,8 @@ export const productTranslations = sqliteTable('product_translations', {
   description:      text('description'),
   metaTitle:        text('meta_title'),
   metaDescription:  text('meta_description'),
+  bullets:          text('bullets'),   // JSON array of up to 5 key bullets (base content for this locale)
+  keywords:         text('keywords'),  // comma-separated search terms
   createdAt:        text('created_at').default(sql`CURRENT_TIMESTAMP`),
   updatedAt:        text('updated_at').default(sql`CURRENT_TIMESTAMP`),
 }, (t) => ({ pk: primaryKey({ columns: [t.productId, t.locale] }) }))
@@ -304,6 +306,26 @@ export const tiktokShopListings = sqliteTable('tiktok_shop_listings', {
 
 // Product media library (migration 0047): HD photos, official videos, TikTok 9:16 versions, cut-outs
 // and documents. Separate from product_images on purpose: nothing here is ever pushed to a channel.
+// One listing/price row per (product, channel, region) for every sales channel. `price` is the price WE want
+// (EUR incl. VAT, set by Hadrien; NULL = never pushed); live_* is what the channel last showed.
+// Seeded from tiktok_shop_listings (channel 'tiktok'); tiktok_shop_listings stays the live source until the switch.
+export const channelListings = sqliteTable('channel_listings', {
+  productId:   text('product_id').notNull().references(() => products.id),
+  channel:     text('channel').notNull(),   // 'tiktok' | 'amazon' | 'ebay' | 'shopify'
+  region:      text('region').notNull(),    // 'IE' | 'FR' | 'ES' | ...
+  price:       real('price'),
+  forSale:     integer('for_sale').notNull().default(0),
+  externalId:  text('external_id'),         // TikTok product id / ASIN / eBay item id
+  externalSku: text('external_sku'),        // TikTok sku id / Amazon seller SKU / eBay offer id
+  livePrice:   real('live_price'),
+  currency:    text('currency'),
+  liveStatus:  text('live_status'),
+  auditStatus: text('audit_status'),
+  lastSeenAt:  text('last_seen_at'),
+  pushedAt:    text('pushed_at'),
+  updatedAt:   text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+}, (t) => ({ pk: primaryKey({ columns: [t.productId, t.channel, t.region] }) }))
+
 export const productMedia = sqliteTable('product_media', {
   id:        text('id').primaryKey(),
   productId: text('product_id').notNull().references(() => products.id),
@@ -337,6 +359,10 @@ export const channelCategoryMap = sqliteTable('channel_category_map', {
   shopifyCategoryGid:    text('shopify_category_gid'),      // standard taxonomy node GID for that key
   tiktokCategoryId:      text('tiktok_category_id'),        // known-good TikTok category id (once live)
   requiredAttributeKeys: text('required_attribute_keys'),   // JSON array of TikTok-mandatory attribute keys
+  ebayCategoryId:        text('ebay_category_id'),
+  amazonProductType:     text('amazon_product_type'),
+  googleCategory:        text('google_category'),           // Google product taxonomy id or path
+  attributeMap:          text('attribute_map'),             // JSON { wizhardKey: platformAttributeName }
 }, (t) => ({ pk: primaryKey({ columns: [t.taxonomyKey, t.platform] }) }))
 
 // Which fields are pushed to / required by which sales channel. Replaces scattered
@@ -355,11 +381,14 @@ export const channelFieldRules = sqliteTable('channel_field_rules', {
 export const channelContent = sqliteTable('channel_content', {
   productId:       text('product_id').notNull().references(() => products.id),
   platform:        text('platform').notNull(),   // 'shopify_tiktok' | 'shopify_komputerzz' | ...
+  locale:          text('locale').notNull().default('en'),
   title:           text('title'),
   description:     text('description'),
   metaDescription: text('meta_description'),
+  bullets:         text('bullets'),              // JSON array, exception to the locale base
+  keywords:        text('keywords'),
   updatedAt:       text('updated_at').default(sql`CURRENT_TIMESTAMP`),
-}, (t) => ({ pk: primaryKey({ columns: [t.productId, t.platform] }) }))
+}, (t) => ({ pk: primaryKey({ columns: [t.productId, t.platform, t.locale] }) }))
 
 // Per-channel image set. product_images are SHARED; when a product has channel_images rows for a
 // platform, the push uses THOSE instead (e.g. TikTok gets its squared 1:1 white-bg set while
