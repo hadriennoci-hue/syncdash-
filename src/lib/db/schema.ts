@@ -1189,3 +1189,33 @@ export const supportMessages = sqliteTable('support_messages', {
   createdAt:      text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
   updatedAt:      text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
 })
+
+// Support-agent knowledge base (migration 0050): official texts, scenarios, FAQ, rules, allowed links.
+// Admin-only writes (Claude, after Hadrien approves); the agent reads it. Old versions in supportKnowledgeHistory.
+export const supportKnowledge = sqliteTable('support_knowledge', {
+  id:        text('id').primaryKey(),                 // '<slug>:<language>'
+  slug:      text('slug').notNull(),
+  language:  text('language').notNull().default('en'),
+  layer:     text('layer').notNull(),                 // 'policy' | 'scenario' | 'faq' | 'rule' | 'link'
+  channel:   text('channel').notNull().default('all'),
+  title:     text('title').notNull(),
+  body:      text('body').notNull(),
+  source:    text('source'),
+  status:    text('status').notNull().default('active'),
+  version:   integer('version').notNull().default(1),
+  updatedBy: text('updated_by'),
+  createdAt: text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+})
+
+export const supportKnowledgeHistory = sqliteTable('support_knowledge_history', {
+  id:          text('id').primaryKey(),
+  knowledgeId: text('knowledge_id').notNull().references(() => supportKnowledge.id),
+  version:     integer('version').notNull(),
+  title:       text('title').notNull(),
+  body:        text('body').notNull(),
+  status:      text('status').notNull(),
+  note:        text('note'),
+  changedBy:   text('changed_by'),
+  changedAt:   text('changed_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+})

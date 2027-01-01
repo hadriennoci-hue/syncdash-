@@ -97,7 +97,9 @@
     "db:migrate48": "wrangler d1 execute syncdash-db --local --file=./drizzle/0048_multichannel.sql",
     "db:migrate48:remote": "wrangler d1 execute syncdash-db --remote --file=./drizzle/0048_multichannel.sql",
     "db:migrate49": "wrangler d1 execute syncdash-db --local --file=./drizzle/0049_support.sql",
-    "db:migrate49:remote": "wrangler d1 execute syncdash-db --remote --file=./drizzle/0049_support.sql"
+    "db:migrate49:remote": "wrangler d1 execute syncdash-db --remote --file=./drizzle/0049_support.sql",
+    "db:migrate50": "wrangler d1 execute syncdash-db --local --file=./drizzle/0050_support_knowledge.sql",
+    "db:migrate50:remote": "wrangler d1 execute syncdash-db --remote --file=./drizzle/0050_support_knowledge.sql"
   },
   "dependencies": {
     "@mendable/firecrawl-js": "^1.9.0",
