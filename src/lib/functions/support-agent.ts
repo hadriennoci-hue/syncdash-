@@ -4,7 +4,8 @@
  */
 import { and, asc, desc, eq, inArray, isNull, lt, or } from 'drizzle-orm'
 import { db } from '@/lib/db/client'
-import { supportConversations, supportMessages } from '@/lib/db/schema'
+import { products, supportConversations, supportMessages, tiktokShopListings } from '@/lib/db/schema'
+import { tiktokApiCall } from '@/lib/functions/tiktok-api'
 import { generateId } from '@/lib/utils/id'
 
 export const ALERTS = ['safety', 'legal', 'partner'] as const
@@ -16,7 +17,7 @@ export interface AgentDecision {
   translationFr?: string | null
   escalation?: string | null          // why a human must answer; null = the draft can be approved as is
   alert?: (typeof ALERTS)[number] | null
-  draft?: { body: string; filterFlags?: string[] } | null
+  draft?: { body: string; filterFlags?: string[]; translationFr?: string | null } | null
 }
 
 /** Conversation status after a decision (pure, unit-tested). */
@@ -64,6 +65,7 @@ export async function recordDecision(d: AgentDecision) {
     await db.insert(supportMessages).values({
       id: draftId, conversationId: msg.conversationId, direction: 'out', body: d.draft.body.slice(0, 2000),
       status: 'draft', filterFlags: JSON.stringify(d.draft.filterFlags ?? []), senderRole: 'AGENT', messageType: 'TEXT',
+      translationFr: d.draft.translationFr ?? null,
       createdAt: now, updatedAt: now,
     })
   }
@@ -123,3 +125,45 @@ export async function listApproved(limit = 20) {
   return rows
 }
 
+
+/** The products we sell on TikTok Shop (catalogue fields only: what the agent may say about a product). */
+export async function listSupportProducts() {
+  const skus = await db.selectDistinct({ id: tiktokShopListings.productId }).from(tiktokShopListings)
+  if (!skus.length) return []
+  return db.select({
+    sku: products.id, title: products.title, description: products.description, ean: products.ean,
+    boxContents: products.boxContents, weight: products.weight, weightUnit: products.weightUnit,
+    packageLengthMm: products.packageLengthMm, packageWidthMm: products.packageWidthMm,
+    packageHeightMm: products.packageHeightMm, warrantyMonths: products.warrantyMonths,
+  }).from(products).where(inArray(products.id, skus.map((s) => s.id)))
+}
+
+/** Pick only delivery facts from a TikTok order: no address, no phone, no payment data (pure, unit-tested). */
+export function orderFacts(o: Record<string, unknown>) {
+  const items = Array.isArray(o.line_items) ? (o.line_items as Record<string, unknown>[]) : []
+  const first = items[0] ?? {}
+  const t = (v: unknown) => (typeof v === 'number' && v > 0 ? new Date((v > 1e12 ? v : v * 1000)).toISOString().slice(0, 10) : null)
+  return {
+    id: String(o.id ?? ''),
+    status: String(o.status ?? ''),
+    created: t(o.create_time),
+    paid: t(o.paid_time),
+    shipped: t(o.rts_time ?? o.collection_time),
+    delivered: t(o.delivery_time),
+    carrier: (o.shipping_provider ?? first.shipping_provider_name ?? null) as string | null,
+    trackingNumber: (o.tracking_number ?? first.tracking_number ?? null) as string | null,
+    items: items.map((i) => String(i.product_name ?? '')).filter(Boolean),
+  }
+}
+
+/** Delivery facts of the order TikTok linked to this conversation (never an order typed by the buyer). */
+export async function conversationOrder(conversationId: string) {
+  const c = await db.query.supportConversations.findFirst({ where: eq(supportConversations.id, conversationId) })
+  if (!c || !c.orderId) return null
+  if (c.channel !== 'tiktok' || !c.shopRegion) return null
+  const res = (await tiktokApiCall('/order/202309/orders', {
+    query: { ids: c.orderId }, useShopCipher: true, shopRegion: c.shopRegion,
+  })) as { orders?: Record<string, unknown>[] }
+  const o = res.orders?.[0]
+  return o ? orderFacts(o) : null
+}

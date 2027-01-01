@@ -11,7 +11,7 @@ const schema = z.object({
   translationFr: z.string().max(5000).nullish(),
   escalation: z.string().trim().max(300).nullish(),
   alert: z.enum(ALERTS).nullish(),
-  draft: z.object({ body: z.string().trim().min(1).max(2000), filterFlags: z.array(z.string().max(40)).max(20).optional() }).nullish(),
+  draft: z.object({ body: z.string().trim().min(1).max(2000), filterFlags: z.array(z.string().max(40)).max(20).optional(), translationFr: z.string().max(5000).nullish() }).nullish(),
 })
 
 /** POST /api/support/agent/decisions — the agent's result for one buyer message (draft stays a draft until staff approve). */

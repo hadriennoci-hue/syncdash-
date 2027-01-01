@@ -31,3 +31,16 @@ describe('TikTok support helpers', () => {
     expect(statusAfterDecision({ escalation: null, draft: { body: 'x' } })).toBe('draft_ready')
   })
 })
+
+import { orderFacts } from './support-agent'
+describe('orderFacts', () => {
+  it('keeps delivery facts only', () => {
+    const f = orderFacts({
+      id: '5768', status: 'IN_TRANSIT', create_time: 1767225600, tracking_number: 'LX1', shipping_provider: 'An Post',
+      recipient_address: { full_address: 'secret' }, buyer_email: 'x@y.z', line_items: [{ product_name: 'Cestus 333' }],
+    })
+    expect(f).toMatchObject({ id: '5768', status: 'IN_TRANSIT', created: '2026-01-01', carrier: 'An Post', trackingNumber: 'LX1', items: ['Cestus 333'] })
+    expect(JSON.stringify(f)).not.toContain('secret')
+    expect(JSON.stringify(f)).not.toContain('x@y.z')
+  })
+})

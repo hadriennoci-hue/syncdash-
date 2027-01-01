@@ -10,7 +10,7 @@ import {
  * Read by the support agent (read-only token) and the /support/knowledge page.
  */
 export async function GET(req: NextRequest) {
-  const auth = verifyBearer(req)
+  const auth = verifyBearer(req, { allowSupport: true })
   if (auth) return auth
   const sp = req.nextUrl.searchParams
   const layer = sp.get('layer')
