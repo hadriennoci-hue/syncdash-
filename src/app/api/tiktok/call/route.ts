@@ -19,6 +19,11 @@ export async function POST(req: NextRequest) {
   }
   if (!input.path) return apiError('VALIDATION_ERROR', 'path is required', 400)
   const role = bearerRole(req)
+  // Buyer conversations are personal data: only staff and the admin token read them here (the support agent uses
+  // /api/support routes).
+  if ((role === 'readonly' || role === 'editor') && input.path.startsWith('/customer_service')) {
+    return apiError('FORBIDDEN', 'Customer-service data is not available to this token', 403)
+  }
   if (role === 'readonly' && !isReadOnlyTiktokCall(input.path, input.method)) {
     return apiError('FORBIDDEN', 'Read-only token: only GET calls and POST search endpoints are allowed', 403)
   }

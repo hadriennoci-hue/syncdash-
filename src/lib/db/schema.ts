@@ -1172,6 +1172,8 @@ export const supportConversations = sqliteTable('support_conversations', {
   category:      text('category'),
   status:        text('status').notNull().default('open'),
   escalation:    text('escalation'),
+  alert:         text('alert'),
+  reportedAt:    text('reported_at'),
   lastMessageAt: text('last_message_at'),
   createdAt:     text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
   updatedAt:     text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
@@ -1186,6 +1188,10 @@ export const supportMessages = sqliteTable('support_messages', {
   status:         text('status').notNull(),          // 'received' | 'draft' | 'approved' | 'rejected' | 'sent'
   filterFlags:    text('filter_flags'),
   externalId:     text('external_id'),
+  senderRole:     text('sender_role'),
+  messageType:    text('message_type'),
+  handledAt:      text('handled_at'),
+  sentAt:         text('sent_at'),
   createdAt:      text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
   updatedAt:      text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
 })
