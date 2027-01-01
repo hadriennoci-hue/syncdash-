@@ -44,3 +44,12 @@ describe('orderFacts', () => {
     expect(JSON.stringify(f)).not.toContain('x@y.z')
   })
 })
+
+import { emailSubject } from './support-agent'
+describe('emailSubject', () => {
+  it('prefixes Re: once', () => {
+    expect(emailSubject('Subject: Order question\n\nHi')).toBe('Re: Order question')
+    expect(emailSubject('Subject: RE: Order question\n\nHi')).toBe('RE: Order question')
+    expect(emailSubject('no subject line')).toBe('Re: your message to Tech Store by ACER')
+  })
+})

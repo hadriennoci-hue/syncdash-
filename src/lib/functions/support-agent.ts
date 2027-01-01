@@ -2,7 +2,7 @@
  * What the support agent (VPS, support token) may read and write. Every write is limited to the support tables and
  * to the fields below; the agent can never approve its own draft or send an unapproved message.
  */
-import { and, asc, desc, eq, inArray, isNull, lt, or } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, inArray, isNull, lt, or } from 'drizzle-orm'
 import { db } from '@/lib/db/client'
 import { products, supportConversations, supportMessages, tiktokShopListings } from '@/lib/db/schema'
 import { tiktokApiCall } from '@/lib/functions/tiktok-api'
@@ -113,18 +113,52 @@ export async function markSentExternally(messageId: string, externalId: string |
   return { id: messageId, status: 'sent' }
 }
 
-/** Approved replies waiting to be sent, with what the sender needs. */
+/** Approved replies waiting to be sent, with what the sender needs (email: recipient, subject and thread ids). */
 export async function listApproved(limit = 20) {
   const rows = await db.select({
     id: supportMessages.id, body: supportMessages.body, conversationId: supportMessages.conversationId,
     channel: supportConversations.channel, externalId: supportConversations.externalId, shopRegion: supportConversations.shopRegion,
+    buyerLabel: supportConversations.buyerLabel,
   }).from(supportMessages)
     .innerJoin(supportConversations, eq(supportConversations.id, supportMessages.conversationId))
     .where(and(eq(supportMessages.direction, 'out'), eq(supportMessages.status, 'approved')))
     .orderBy(asc(supportMessages.updatedAt)).limit(limit)
-  return rows
+  const out = []
+  for (const r of rows) {
+    if (r.channel !== 'email') { out.push(r); continue }
+    const inbound = await db.select({ body: supportMessages.body, externalId: supportMessages.externalId })
+      .from(supportMessages)
+      .where(and(eq(supportMessages.conversationId, r.conversationId), eq(supportMessages.direction, 'in')))
+      .orderBy(asc(supportMessages.createdAt))
+    const ids = inbound.map((m) => m.externalId).filter((x): x is string => !!x)
+    out.push({ ...r, email: { to: r.buyerLabel, subject: emailSubject(inbound[0]?.body ?? ''), inReplyTo: ids[ids.length - 1] ?? null, references: ids } })
+  }
+  return out
 }
 
+/** "Re: <first subject>" from a stored inbound body that starts with "Subject: …" (pure, unit-tested). */
+export function emailSubject(body: string): string {
+  const m = /^Subject: (.*)$/m.exec(body)
+  const subj = (m?.[1] ?? '').trim()
+  if (!subj) return 'Re: your message to Tech Store by ACER'
+  return /^(re|aw|rv|r)\s*:/i.test(subj) ? subj : `Re: ${subj}`
+}
+
+/** Activity since `since` for the daily digest: conversations touched, with their latest state and buyer messages. */
+export async function digestSince(since: string) {
+  const convs = await db.select().from(supportConversations)
+    .where(gte(supportConversations.updatedAt, since))
+    .orderBy(asc(supportConversations.updatedAt)).limit(300)
+  const out = []
+  for (const c of convs) {
+    const msgs = await db.select({
+      direction: supportMessages.direction, body: supportMessages.body, status: supportMessages.status,
+      translationFr: supportMessages.translationFr, createdAt: supportMessages.createdAt,
+    }).from(supportMessages).where(eq(supportMessages.conversationId, c.id)).orderBy(asc(supportMessages.createdAt))
+    out.push({ conversation: c, messages: msgs })
+  }
+  return out
+}
 
 /** The products we sell on TikTok Shop (catalogue fields only: what the agent may say about a product). */
 export async function listSupportProducts() {
