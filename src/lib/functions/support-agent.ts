@@ -99,12 +99,15 @@ export async function markReported(ids: string[]) {
   return { updated: ids.length }
 }
 
+/** Channels whose replies the agent sends itself over SMTP (Amazon: to the buyer's relay address, from an approved sender). */
+export const SMTP_CHANNELS = ['email', 'amazon']
+
 /** Email replies are sent by the agent over SMTP: it reports the send here, only for an approved email reply. */
 export async function markSentExternally(messageId: string, externalId: string | null) {
   const msg = await db.query.supportMessages.findFirst({ where: eq(supportMessages.id, messageId) })
   if (!msg || msg.direction !== 'out' || msg.status !== 'approved') throw new Error('Only approved replies can be marked sent')
   const conv = await db.query.supportConversations.findFirst({ where: eq(supportConversations.id, msg.conversationId) })
-  if (!conv || conv.channel !== 'email') throw new Error('Only email replies are sent outside Wizhard')
+  if (!conv || !SMTP_CHANNELS.includes(conv.channel)) throw new Error('Only email and Amazon replies are sent outside Wizhard')
   const now = new Date().toISOString()
   await db.update(supportMessages).set({ status: 'sent', externalId, sentAt: now, updatedAt: now })
     .where(and(eq(supportMessages.id, messageId), eq(supportMessages.status, 'approved')))
@@ -125,7 +128,7 @@ export async function listApproved(limit = 20) {
     .orderBy(asc(supportMessages.updatedAt)).limit(limit)
   const out = []
   for (const r of rows) {
-    if (r.channel !== 'email') { out.push(r); continue }
+    if (!SMTP_CHANNELS.includes(r.channel)) { out.push(r); continue }
     const inbound = await db.select({ body: supportMessages.body, externalId: supportMessages.externalId })
       .from(supportMessages)
       .where(and(eq(supportMessages.conversationId, r.conversationId), eq(supportMessages.direction, 'in')))
