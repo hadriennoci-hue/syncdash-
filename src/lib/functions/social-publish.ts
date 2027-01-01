@@ -233,3 +233,22 @@ export async function runSocialPublishCron(): Promise<PublishSummary> {
     errors,
   }
 }
+
+/** Delete a published tweet on X, then mark the Wizhard post canceled (external id kept as a trace). */
+export async function deletePublishedTweet(postPk: number): Promise<{ externalPostId: string }> {
+  const rows = await db.select({ accountId: socialMediaPosts.accountId, externalPostId: socialMediaPosts.externalPostId })
+    .from(socialMediaPosts).where(eq(socialMediaPosts.postPk, postPk)).limit(1)
+  const post = rows[0]
+  if (!post) throw new Error(`postPk=${postPk} not found`)
+  if (!post.externalPostId) throw new Error(`postPk=${postPk} has no published tweet`)
+  const creds = resolveXCreds(post.accountId)
+  if (!creds) throw new Error(`missing account-specific X OAuth credentials for account ${post.accountId}`)
+  const endpoint = `${process.env.X_API_POST_TWEET_URL ?? 'https://api.twitter.com/2/tweets'}/${post.externalPostId}`
+  const res = await fetch(endpoint, { method: 'DELETE', headers: { Authorization: oauth1AuthHeader('DELETE', endpoint, creds) } })
+  const bodyText = await res.text()
+  if (!res.ok) throw new Error(`X API ${res.status}: ${bodyText.slice(0, 300)}`)
+  const now = new Date().toISOString()
+  await db.update(socialMediaPosts).set({ status: 'canceled', updatedAt: now }).where(eq(socialMediaPosts.postPk, postPk))
+  await logOperation({ platform: 'x', action: 'social_delete', status: 'success', message: `postPk=${postPk} tweet ${post.externalPostId} deleted`, triggeredBy: 'human' })
+  return { externalPostId: post.externalPostId }
+}
