@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 import { useState } from 'react'
 import { cn } from '@/lib/utils/cn'
 import {
-  LayoutDashboard, Store, Warehouse, ShoppingCart,
+  LayoutDashboard, Store, Warehouse, ShoppingCart, MessageSquare,
   Users, CheckSquare, RefreshCw, Video, Settings, Megaphone, Share2,
   Rss, TrendingUp, Layers, LineChart, PieChart,
   ChevronsRight,
@@ -23,6 +23,7 @@ const nav: NavItem[] = [
   { href: '/warehouses',                label: 'Warehouses',   icon: Warehouse },
   { href: '/channels',                  label: 'Sale Channels', icon: Store },
   { href: '/orders',                    label: 'Orders',       icon: ShoppingCart },
+  { href: '/support',                   label: 'Support',      icon: MessageSquare },
   { href: '/suppliers',                 label: 'Suppliers',    icon: Users },
   { type: 'section',                    label: 'Social Media' },
   { href: '/social-media/pipeline',     label: 'Pipeline',     icon: Rss,       sub: true },
