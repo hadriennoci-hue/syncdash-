@@ -13,7 +13,7 @@ function lang(req: NextRequest): string | null {
 
 /** GET /api/support/knowledge/{slug}[?language=fr] — one entry with its version history. */
 export async function GET(req: NextRequest, { params }: { params: { slug: string } }) {
-  const auth = verifyBearer(req)
+  const auth = verifyBearer(req, { allowSupport: true })
   if (auth) return auth
   const language = lang(req)
   if (!SLUG_RE.test(params.slug) || !language) return apiError('VALIDATION_ERROR', 'Invalid slug or language', 400)

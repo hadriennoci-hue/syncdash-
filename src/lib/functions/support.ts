@@ -19,7 +19,7 @@ export type DraftAction = 'approve' | 'reject'
 
 /** Status a draft moves to after a staff action, or null if the action is not allowed from `current`. */
 export function nextDraftStatus(current: string, action: DraftAction | 'edit'): 'draft' | 'approved' | 'rejected' | null {
-  if (current === 'sent' || current === 'received') return null
+  if (current === 'sent' || current === 'received' || current === 'sending') return null
   if (action === 'edit') return current === 'rejected' ? null : 'draft'
   if (action === 'approve') return current === 'draft' ? 'approved' : null
   if (action === 'reject') return current === 'draft' || current === 'approved' ? 'rejected' : null
