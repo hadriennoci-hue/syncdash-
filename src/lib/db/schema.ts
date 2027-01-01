@@ -1158,3 +1158,34 @@ export const tiktokSelectionRelations = relations(tiktokSelection, ({ one }) => 
 export const categoriesRelations = relations(categories, ({ many }) => ({
   productCategories: many(productCategories),
 }))
+
+// Customer-support inbox (migration 0049). The support agent drafts replies, staff approve them in /support.
+// No buyer address or phone is stored: buyerLabel is the platform nickname or a masked id.
+export const supportConversations = sqliteTable('support_conversations', {
+  id:            text('id').primaryKey(),
+  channel:       text('channel').notNull(),          // 'tiktok' | 'email' | 'ebay' | 'amazon'
+  shopRegion:    text('shop_region'),
+  externalId:    text('external_id').notNull(),
+  buyerLabel:    text('buyer_label'),
+  orderId:       text('order_id'),
+  language:      text('language'),
+  category:      text('category'),
+  status:        text('status').notNull().default('open'),
+  escalation:    text('escalation'),
+  lastMessageAt: text('last_message_at'),
+  createdAt:     text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+  updatedAt:     text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+})
+
+export const supportMessages = sqliteTable('support_messages', {
+  id:             text('id').primaryKey(),
+  conversationId: text('conversation_id').notNull().references(() => supportConversations.id),
+  direction:      text('direction').notNull(),       // 'in' | 'out'
+  body:           text('body').notNull(),
+  translationFr:  text('translation_fr'),
+  status:         text('status').notNull(),          // 'received' | 'draft' | 'approved' | 'rejected' | 'sent'
+  filterFlags:    text('filter_flags'),
+  externalId:     text('external_id'),
+  createdAt:      text('created_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+  updatedAt:      text('updated_at').notNull().default(sql`CURRENT_TIMESTAMP`),
+})
